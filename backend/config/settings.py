@@ -71,7 +71,10 @@ OVERPASS_URLS = [
     u.strip()
     for u in os.environ.get(
         "OVERPASS_URLS",
+        # the main instance throttles shared cloud IPs, so keep mirrors in
+        # the rotation for the hosted deployment
         "https://overpass-api.de/api/interpreter,"
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter,"
         "https://overpass.private.coffee/api/interpreter",
     ).split(",")
     if u.strip()
