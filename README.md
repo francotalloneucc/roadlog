@@ -10,7 +10,7 @@ and the driver's daily log sheets drawn and filled out for each day.
   map — either way the exact coordinates travel with the request.
 - **Real fuel stations**: each 1,000-mile fueling deadline is snapped to an
   actual gas station along the route (OpenStreetMap data), reachable before
-  the deadline and within ~2.5 mi of the route. The next deadline then
+  the deadline and within ~2 mi of the route. The next deadline then
   chains off the *actual* fueling mile — if the station sits at mile 987,
   the next stop is due by mile 1,987. When no station can be verified, the
   stop falls back to the theoretical mile and is labeled as unverified.

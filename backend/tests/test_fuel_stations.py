@@ -84,12 +84,32 @@ def test_no_station_falls_back_to_deadline():
 
 
 @responses.activate
-def test_overpass_down_falls_back_silently():
+def test_overpass_down_falls_back_silently(monkeypatch):
+    monkeypatch.setattr("trips.services.fuel_stations.time.sleep", lambda s: None)
     line, cum = straight_route(1200)
-    responses.post(OVERPASS, status=504)
-    responses.post(FALLBACK, body=responses.ConnectionError("down"))
+    # both mirrors fail on both retry rounds
+    for _ in range(2):
+        responses.post(OVERPASS, status=504)
+        responses.post(FALLBACK, body=responses.ConnectionError("down"))
     resolved = resolve_fuel_stops(line, cum, 1200)
     assert resolved == [{"mile": 1000.0, "station": None}]
+    assert len(responses.calls) == 4
+
+
+@responses.activate
+def test_second_round_rescues_transient_rate_limit(monkeypatch):
+    slept = []
+    monkeypatch.setattr("trips.services.fuel_stations.time.sleep", slept.append)
+    line, cum = straight_route(1200)
+    # round 1: both mirrors rate-limited; round 2: primary recovers
+    responses.post(OVERPASS, status=429)
+    responses.post(FALLBACK, status=429)
+    responses.post(OVERPASS, json=overpass_json([
+        station_at(line, cum, 990, "Second Chance Fuel"),
+    ]))
+    resolved = resolve_fuel_stops(line, cum, 1200)
+    assert resolved[0]["station"]["name"] == "Second Chance Fuel"
+    assert slept == [1.5]
 
 
 @responses.activate

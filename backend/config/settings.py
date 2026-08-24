@@ -84,7 +84,7 @@ OVERPASS_TIMEOUT_SECONDS = float(os.environ.get("OVERPASS_TIMEOUT_SECONDS", "12"
 # far off the route a station may sit ("without deviating too much").
 # 60 mi covers the sparse stretches of the rural interstates (e.g. western
 # Kansas) while keeping the Overpass corridor query fast enough. Detour is
-# capped at ~1 mi: interstate truck stops sit at the exits, and a wider
-# buffer starts pulling in stations from neighboring towns.
+# capped at ~2 mi; the map draws the off-route spur for anything not
+# directly on the highway.
 FUEL_SEARCH_WINDOW_MILES = float(os.environ.get("FUEL_SEARCH_WINDOW_MILES", "60"))
-FUEL_MAX_DETOUR_METERS = float(os.environ.get("FUEL_MAX_DETOUR_METERS", "1609"))
+FUEL_MAX_DETOUR_METERS = float(os.environ.get("FUEL_MAX_DETOUR_METERS", "3219"))

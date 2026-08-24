@@ -12,6 +12,7 @@ deadline mile with `station: None`, keeping the plan legal either way.
 from __future__ import annotations
 
 import logging
+import time
 
 import requests
 from django.conf import settings
@@ -66,19 +67,24 @@ def find_stations_along(polyline, cumulative, start_mile, end_mile):
         points=",".join(f"{lat:.5f},{lng:.5f}" for lat, lng in pts),
         limit=STATION_LIMIT,
     )
-    for url in settings.OVERPASS_URLS:
-        try:
-            resp = requests.post(
-                url, data={"data": query}, headers=HEADERS,
-                timeout=settings.OVERPASS_TIMEOUT_SECONDS + 5,
-            )
-            if resp.status_code != 200:
-                logger.warning("Overpass %s returned %s", url, resp.status_code)
-                continue
-            elements = resp.json().get("elements", [])
-            return _parse_stations(elements, polyline, cumulative)
-        except (requests.RequestException, ValueError) as exc:
-            logger.warning("Overpass %s failed: %s", url, exc)
+    # two rounds over the mirror list: public Overpass instances rate-limit
+    # in short bursts, so a brief pause often rescues the second attempt
+    for attempt in range(2):
+        for url in settings.OVERPASS_URLS:
+            try:
+                resp = requests.post(
+                    url, data={"data": query}, headers=HEADERS,
+                    timeout=settings.OVERPASS_TIMEOUT_SECONDS + 5,
+                )
+                if resp.status_code != 200:
+                    logger.warning("Overpass %s returned %s", url, resp.status_code)
+                    continue
+                elements = resp.json().get("elements", [])
+                return _parse_stations(elements, polyline, cumulative)
+            except (requests.RequestException, ValueError) as exc:
+                logger.warning("Overpass %s failed: %s", url, exc)
+        if attempt == 0:
+            time.sleep(1.5)
     return []
 
 
