@@ -1,24 +1,37 @@
-import { STOP_META, formatDay, formatDuration, formatTime } from "../lib/duty";
-import type { Stop } from "../types/trip";
+import {
+  DUTY_COLORS,
+  STOP_META,
+  formatDay,
+  formatDuration,
+  formatTime,
+} from "../lib/duty";
+import type { Segment, Stop } from "../types/trip";
 
 interface Props {
+  /** The full trip timeline: driving legs and stops, in order. */
+  segments: Segment[];
+  /** Non-driving segments enriched with coords/station, in the same order. */
   stops: Stop[];
-  /** Clicking a stop focuses it on the route map. */
+  /** Clicking a leg highlights it on the map; a stop flies to its pin. */
   onSelect: (index: number) => void;
   selected: number | null;
 }
 
-export default function StopsTimeline({ stops, onSelect, selected }: Props) {
+export default function Itinerary({ segments, stops, onSelect, selected }: Props) {
+  let stopIdx = -1;
   return (
     <ol className="relative space-y-0 border-l-2 border-rule pl-0">
-      {stops.map((stop, i) => {
-        const meta = STOP_META[stop.kind];
+      {segments.map((seg, i) => {
+        const isDrive = seg.kind === "drive";
+        const stop = isDrive ? null : stops[++stopIdx];
+        const meta = isDrive ? null : STOP_META[stops[stopIdx].kind];
+        const dotColor = isDrive ? DUTY_COLORS.driving : meta!.color;
         return (
           <li key={i} className="relative">
             <span
               aria-hidden
               className="absolute -left-[7px] top-4 z-10 h-3 w-3 rounded-full border-2 border-sheet"
-              style={{ backgroundColor: meta.color }}
+              style={{ backgroundColor: dotColor }}
             />
             <button
               type="button"
@@ -32,12 +45,22 @@ export default function StopsTimeline({ stops, onSelect, selected }: Props) {
               title="Show on map"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-semibold text-ink">{meta.label}</span>
+                <span className="font-semibold text-ink">
+                  {isDrive ? "Drive" : meta!.label}
+                </span>
                 <span className="shrink-0 font-mono text-xs text-ink-soft">
-                  mile {Math.round(stop.mile)}
+                  {isDrive
+                    ? `${Math.round(seg.end_mile - seg.start_mile)} mi`
+                    : `mile ${Math.round(seg.start_mile)}`}
                 </span>
               </div>
-              {stop.kind === "fuel" && (
+              {isDrive && (
+                <div className="mt-0.5 font-mono text-xs text-ink-soft">
+                  mile {Math.round(seg.start_mile)} →{" "}
+                  {Math.round(seg.end_mile)}
+                </div>
+              )}
+              {stop?.kind === "fuel" && (
                 <div className="mt-0.5 text-xs text-ink">
                   {stop.station ? (
                     <>
@@ -54,8 +77,8 @@ export default function StopsTimeline({ stops, onSelect, selected }: Props) {
                 </div>
               )}
               <div className="mt-0.5 font-mono text-xs text-ink-soft">
-                {formatDay(stop.start)} {formatTime(stop.start)} ·{" "}
-                {formatDuration(stop.duration_hours)}
+                {formatDay(seg.start)} {formatTime(seg.start)} ·{" "}
+                {formatDuration(seg.hours)}
               </div>
             </button>
           </li>

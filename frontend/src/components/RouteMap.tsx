@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   MapContainer,
   Marker,
@@ -9,14 +9,18 @@ import {
   useMap,
 } from "react-leaflet";
 import { STOP_META, formatDuration, formatTime } from "../lib/duty";
+import { cumulativeMiles, sliceByMiles } from "../lib/geo";
 import { pinIcon } from "../lib/mapIcons";
-import type { RouteInfo, Stop } from "../types/trip";
+import type { RouteInfo, Segment, Stop } from "../types/trip";
 
 interface Props {
   route: RouteInfo;
   stops: Stop[];
-  /** Timeline selection: fly to this stop and open its popup. */
-  focusedStop: number | null;
+  segments: Segment[];
+  totalMiles: number;
+  /** Itinerary selection: an index into `segments`. Driving legs get their
+   * stretch highlighted; stops get flown to with their popup opened. */
+  focusedSegment: number | null;
 }
 
 /** Fits the viewport to the route once per new geometry. */
@@ -30,29 +34,42 @@ function FitBounds({ geometry }: { geometry: [number, number][] }) {
   return null;
 }
 
-/** Reacts to timeline clicks: fly to the stop and open its popup. */
-function FocusStop({ stops, focusedStop, markerRefs }: {
+/** Reacts to itinerary clicks. */
+function FocusHandler({
+  segments,
+  focusedSegment,
+  highlight,
+  stopIndexOf,
+  stops,
+  markerRefs,
+}: {
+  segments: Segment[];
+  focusedSegment: number | null;
+  highlight: [number, number][] | null;
+  stopIndexOf: Map<number, number>;
   stops: Stop[];
-  focusedStop: number | null;
   markerRefs: React.MutableRefObject<(L.Marker | null)[]>;
 }) {
   const map = useMap();
   useEffect(() => {
-    if (focusedStop === null) return;
-    const stop = stops[focusedStop];
-    if (!stop) return;
-    map.flyTo(stop.coords, Math.max(map.getZoom(), 10), { duration: 0.8 });
-    const timer = setTimeout(
-      () => markerRefs.current[focusedStop]?.openPopup(),
-      850,
-    );
+    if (focusedSegment === null) return;
+    const seg = segments[focusedSegment];
+    if (!seg) return;
+    if (seg.kind === "drive") {
+      if (highlight && highlight.length > 1) {
+        map.fitBounds(L.latLngBounds(highlight), { padding: [40, 40] });
+      }
+      return;
+    }
+    const stopIdx = stopIndexOf.get(focusedSegment);
+    if (stopIdx === undefined) return;
+    map.flyTo(stops[stopIdx].coords, Math.max(map.getZoom(), 10), {
+      duration: 0.8,
+    });
+    const timer = setTimeout(() => markerRefs.current[stopIdx]?.openPopup(), 850);
     return () => clearTimeout(timer);
-  }, [map, stops, focusedStop, markerRefs]);
+  }, [map, segments, focusedSegment, highlight, stopIndexOf, stops, markerRefs]);
   return null;
-}
-
-function googleMapsUrl(coords: [number, number]) {
-  return `https://www.google.com/maps/search/?api=1&query=${coords[0]},${coords[1]}`;
 }
 
 function stopPopup(stop: Stop) {
@@ -98,7 +115,7 @@ function stopPopup(stop: Stop) {
         <>
           <br />
           <a
-            href={googleMapsUrl(station.coords)}
+            href={`https://www.google.com/maps/search/?api=1&query=${station.coords[0]},${station.coords[1]}`}
             target="_blank"
             rel="noopener noreferrer"
             style={{ fontWeight: 600 }}
@@ -115,9 +132,43 @@ function stopPopup(stop: Stop) {
   );
 }
 
-export default function RouteMap({ route, stops, focusedStop }: Props) {
+export default function RouteMap({
+  route,
+  stops,
+  segments,
+  totalMiles,
+  focusedSegment,
+}: Props) {
   const { current } = route.locations;
   const markerRefs = useRef<(L.Marker | null)[]>([]);
+
+  const cumulative = useMemo(
+    () => cumulativeMiles(route.geometry),
+    [route.geometry],
+  );
+
+  // segments index -> stops index (stops are the non-driving segments in order)
+  const stopIndexOf = useMemo(() => {
+    const m = new Map<number, number>();
+    let n = 0;
+    segments.forEach((seg, i) => {
+      if (seg.kind !== "drive") m.set(i, n++);
+    });
+    return m;
+  }, [segments]);
+
+  const highlight = useMemo(() => {
+    if (focusedSegment === null) return null;
+    const seg = segments[focusedSegment];
+    if (!seg || seg.kind !== "drive") return null;
+    return sliceByMiles(
+      route.geometry,
+      cumulative,
+      seg.start_mile,
+      seg.end_mile,
+      totalMiles,
+    );
+  }, [focusedSegment, segments, route.geometry, cumulative, totalMiles]);
 
   return (
     <MapContainer
@@ -134,8 +185,21 @@ export default function RouteMap({ route, stops, focusedStop }: Props) {
         positions={route.geometry}
         pathOptions={{ color: "#0e6b4a", weight: 4, opacity: 0.85 }}
       />
+      {highlight && (
+        <Polyline
+          positions={highlight}
+          pathOptions={{ color: "#e8620c", weight: 6, opacity: 0.9 }}
+        />
+      )}
       <FitBounds geometry={route.geometry} />
-      <FocusStop stops={stops} focusedStop={focusedStop} markerRefs={markerRefs} />
+      <FocusHandler
+        segments={segments}
+        focusedSegment={focusedSegment}
+        highlight={highlight}
+        stopIndexOf={stopIndexOf}
+        stops={stops}
+        markerRefs={markerRefs}
+      />
 
       <Marker position={current.coords} icon={pinIcon("#1a2321", "●")}>
         <Popup>

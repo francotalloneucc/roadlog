@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError, planTrip } from "./api/client";
+import Itinerary from "./components/Itinerary";
 import RouteMap from "./components/RouteMap";
-import StopsTimeline from "./components/StopsTimeline";
 import TripForm from "./components/TripForm";
 import TripSummary from "./components/TripSummary";
 import LogSheet from "./components/eld/LogSheet";
@@ -17,12 +17,12 @@ type State =
 
 export default function App() {
   const [state, setState] = useState<State>({ phase: "idle" });
-  const [focusedStop, setFocusedStop] = useState<number | null>(null);
+  const [focusedSegment, setFocusedSegment] = useState<number | null>(null);
   const mapSectionRef = useRef<HTMLDivElement>(null);
 
   const submit = async (request: TripRequest) => {
     setState({ phase: "loading" });
-    setFocusedStop(null);
+    setFocusedSegment(null);
     try {
       const data = await planTrip(request);
       setState({ phase: "result", data });
@@ -35,9 +35,9 @@ export default function App() {
     }
   };
 
-  const selectStop = (index: number) => {
-    setFocusedStop(index);
-    // on mobile the map sits above the timeline: bring it back into view
+  const selectSegment = (index: number) => {
+    setFocusedSegment(index);
+    // on mobile the map sits above the itinerary: bring it back into view
     mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
@@ -108,20 +108,23 @@ export default function App() {
                 <RouteMap
                   route={result.route}
                   stops={result.plan.stops}
-                  focusedStop={focusedStop}
+                  segments={result.plan.segments}
+                  totalMiles={result.plan.total_miles}
+                  focusedSegment={focusedSegment}
                 />
               </div>
               <div className="paper-sheet max-h-[380px] overflow-y-auto rounded-md border border-rule px-4 py-3 lg:max-h-[520px]">
                 <h3 className="mb-2 font-display text-sm font-bold uppercase tracking-wide text-sign-900">
-                  Stops &amp; rests
+                  Itinerary
                 </h3>
                 <p className="mb-2 text-[11px] text-ink-soft">
-                  Click a stop to see it on the map.
+                  Click a leg or stop to see it on the map.
                 </p>
-                <StopsTimeline
+                <Itinerary
+                  segments={result.plan.segments}
                   stops={result.plan.stops}
-                  onSelect={selectStop}
-                  selected={focusedStop}
+                  onSelect={selectSegment}
+                  selected={focusedSegment}
                 />
               </div>
             </section>
