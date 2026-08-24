@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: roadlog-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: gunicorn config.wsgi:application
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "false"
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: ORS_API_KEY
+        sync: false # set in the Render dashboard
+      - key: CORS_ORIGINS
+        sync: false # set to the deployed Vercel origin, e.g. https://roadlog.vercel.app

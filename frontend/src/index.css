@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  /* Highway guide-sign green + federal-form paper */
+  --color-sign-900: #0b3d2e;
+  --color-sign-700: #0e5c40;
+  --color-sign-600: #0e6b4a;
+  --color-sign-100: #dcebe2;
+  --color-paper: #f4f5f2;
+  --color-sheet: #fdfdfb;
+  --color-ink: #1a2321;
+  --color-ink-soft: #4d5a55;
+  --color-rule: #c9cfc9;
+
+  /* Duty-status colors (shared by grid, map pins and timeline) */
+  --color-duty-off: #64748b;
+  --color-duty-sleeper: #4662d0;
+  --color-duty-driving: #e8620c;
+  --color-duty-onduty: #178578;
+
+  --font-display: "Overpass", "Arial Narrow", sans-serif;
+  --font-sans: "Public Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* The paper log sheet — the page's signature artifact */
+.paper-sheet {
+  background: var(--color-sheet);
+  box-shadow:
+    0 1px 2px rgb(26 35 33 / 0.08),
+    0 8px 24px -12px rgb(26 35 33 / 0.25);
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+}
+
+/* picking mode: crosshair must beat leaflet's grab cursor */
+.leaflet-container.cursor-crosshair {
+  cursor: crosshair;
+}
+
+/* planning loader: the duty line draws itself across a mini log grid */
+@keyframes duty-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  70% {
+    stroke-dashoffset: 0;
+  }
+  85% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+.duty-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: duty-draw 2.8s ease-in-out infinite;
+}
+
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.caption-in {
+  animation: caption-in 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
