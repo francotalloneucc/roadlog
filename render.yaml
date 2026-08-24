@@ -5,7 +5,9 @@ services:
     rootDir: backend
     plan: free
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: gunicorn config.wsgi:application
+    # trips can take 15-30 s (external routing + POI lookups): raise the
+    # worker timeout well above that and add threads for concurrency
+    startCommand: gunicorn config.wsgi:application --timeout 120 --workers 2 --threads 4
     healthCheckPath: /api/health/
     envVars:
       - key: PYTHON_VERSION
